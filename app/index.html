@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' blob: data:; font-src 'self' data: blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data: https:; object-src 'none'; base-uri 'self'"
+    />
+    <title>PDF Slides</title>
+    <meta name="description" content="Present PDF slides full-bleed in Chrome, without the PDF toolbar." />
+    <meta name="theme-color" content="#000000" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link rel="stylesheet" href="./css/app.css" />
+    <link rel="modulepreload" href="./vendor/pdfjs/pdf.min.mjs" />
+    <script type="module" src="./js/main.js"></script>
+  </head>
+  <body class="mode-landing">
+    <!-- Landing / empty state -->
+    <section id="landing" aria-label="Open a deck">
+      <div class="landing-inner">
+        <h1><img src="./icons/icon-192.png" alt="" width="40" height="40" /> PDF Slides</h1>
+        <button id="dropzone" class="dropzone" type="button">
+          <strong>Drop a PDF here</strong>
+          <span>or click to open one</span>
+        </button>
+        <p id="landing-error" class="error" role="alert" hidden></p>
+        <div class="landing-actions">
+          <button id="install-btn" type="button" hidden>Install app</button>
+        </div>
+        <section id="recent" hidden>
+          <header>
+            <h2>Recent decks</h2>
+            <button id="recent-clear" type="button" class="link-btn">Clear all</button>
+          </header>
+          <ul id="recent-list"></ul>
+        </section>
+        <section class="cheatsheet">
+          <h2>Keys</h2>
+          <dl>
+            <dt>→ Space PageDown</dt><dd>Next slide</dd>
+            <dt>← PageUp</dt><dd>Previous slide</dd>
+            <dt>12 Enter</dt><dd>Go to slide 12</dd>
+            <dt>B / W</dt><dd>Black / white screen</dd>
+            <dt>F</dt><dd>Fullscreen</dd>
+            <dt>G</dt><dd>Slide overview</dd>
+            <dt>P</dt><dd>Presenter mode (separate audience window)</dd>
+            <dt>Z</dt><dd>Laser pointer</dd>
+            <dt>?</dt><dd>All shortcuts</dd>
+          </dl>
+          <p class="privacy">Your PDFs are read in your browser only. Nothing is uploaded.</p>
+        </section>
+        <footer class="version" id="landing-version"></footer>
+      </div>
+    </section>
+
+    <!-- Single-window mode: the slide, nothing else -->
+    <main id="stage" aria-label="Slide">
+      <div id="stage-view" class="view-box"></div>
+      <div class="blank-cover"></div>
+      <div class="laser-dot" id="stage-laser" hidden></div>
+      <div id="counter" class="counter" aria-live="polite"></div>
+    </main>
+
+    <!-- Presenter console -->
+    <section id="console" aria-label="Presenter console">
+      <div class="console-current">
+        <div id="console-view" class="view-box"></div>
+        <div class="laser-dot" id="console-laser" hidden></div>
+        <div id="blank-badge" class="blank-badge" hidden></div>
+      </div>
+      <aside class="console-side">
+        <div class="label">Next</div>
+        <div class="console-next">
+          <div id="next-view" class="view-box"></div>
+          <div id="next-end" class="next-end" hidden>End of deck</div>
+        </div>
+        <div class="console-info">
+          <div id="console-counter" class="big-counter">– / –</div>
+          <div class="timer-row">
+            <span id="timer" class="timer" title="T: pause/resume · R: reset">00:00</span>
+            <button id="timer-reset" type="button" class="icon-btn" title="Reset timer (R)">⟲</button>
+          </div>
+          <div class="clock-row">
+            <span id="clock" class="clock"></span>
+            <span id="audience-status" class="audience-status off">○ Audience</span>
+          </div>
+          <p id="audience-hint" class="audience-hint" hidden>
+            Audience window closed. Press <kbd>P</kbd> to reopen.
+          </p>
+        </div>
+      </aside>
+      <div id="thumbs" class="thumbs" aria-label="Slides"></div>
+    </section>
+
+    <!-- Overlays -->
+    <div id="grid" class="grid-overlay" hidden aria-label="Slide overview"><div id="grid-items" class="grid-items"></div></div>
+    <div id="help" class="help-overlay" hidden role="dialog" aria-label="Keyboard shortcuts">
+      <div class="help-card">
+        <h2>Keyboard shortcuts</h2>
+        <table>
+          <tr><td>Next slide</td><td><kbd>→</kbd> <kbd>↓</kbd> <kbd>Space</kbd> <kbd>PageDown</kbd> <kbd>Enter</kbd> <kbd>N</kbd> <kbd>L</kbd>, click</td></tr>
+          <tr><td>Previous slide</td><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>Shift+Space</kbd> <kbd>PageUp</kbd> <kbd>Backspace</kbd> <kbd>H</kbd></td></tr>
+          <tr><td>First / last</td><td><kbd>Home</kbd> / <kbd>End</kbd></td></tr>
+          <tr><td>Go to slide</td><td>digits, then <kbd>Enter</kbd></td></tr>
+          <tr><td>Black / white screen</td><td><kbd>B</kbd> <kbd>.</kbd> / <kbd>W</kbd> <kbd>,</kbd></td></tr>
+          <tr><td>Fullscreen</td><td><kbd>F</kbd></td></tr>
+          <tr><td>Presenter mode</td><td><kbd>P</kbd></td></tr>
+          <tr><td>Slide overview</td><td><kbd>G</kbd> <kbd>O</kbd></td></tr>
+          <tr><td>Laser pointer</td><td><kbd>Z</kbd></td></tr>
+          <tr><td>Timer pause / reset</td><td><kbd>T</kbd> / <kbd>R</kbd></td></tr>
+          <tr><td>Open another PDF</td><td><kbd>Ctrl/⌘ O</kbd> or drop a file</td></tr>
+          <tr><td>This help</td><td><kbd>?</kbd></td></tr>
+        </table>
+        <p class="version" id="help-version"></p>
+      </div>
+    </div>
+    <div id="digits" class="digits" hidden></div>
+    <div id="toast" class="toast" hidden role="status"></div>
+    <div id="drop-overlay" class="drop-overlay" hidden><div>Drop PDF to open</div></div>
+    <input id="file-input" type="file" accept="application/pdf,.pdf" hidden />
+  </body>
+</html>

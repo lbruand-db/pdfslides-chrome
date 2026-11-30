@@ -107,7 +107,6 @@ README.md
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["window-controls-overlay", "standalone"],
   "background_color": "#000000",
   "theme_color": "#000000",
   "icons": [ "...192, 512, maskable..." ],
@@ -124,14 +123,17 @@ README.md
   When it receives a `launchParams.files[0]` (a `FileSystemFileHandle`), it loads
   that deck. With `focus-existing`, opening another PDF from Finder replaces the
   deck in the existing window instead of spawning a new one.
-- **Window Controls Overlay** (optional, presenter console only): lets the console
-  use the title-bar area, for a cleaner look. The draggable region is defined via
-  `env(titlebar-area-*)`.
+- **Title bar**: the standard app title bar is kept (no Window Controls Overlay) unless
+  the Meet prototype (§15) shows a clear benefit.
 
 ### 5.2 Service worker (`sw.js`)
 
 - On install, precache all app-shell files (HTML, JS, CSS, icons, PDF.js and its
-  worker) under the cache name `pdfslides-<BUILD_ID>`.
+  worker, standard fonts, wasm decoders, ICC profile) under the cache name
+  `pdfslides-<BUILD_ID>`. CMaps (CJK fonts, 1.6 MB) are cached the first time a PDF
+  needs them.
+- In development (`BUILD_ID` placeholder not replaced), use network-first so edits
+  show up on reload.
 - Fetch strategy: cache-first for same-origin app-shell requests, falling back to the
   network for anything else. Cross-origin requests (only `?url=` PDFs) are never
   cached.
@@ -248,9 +250,9 @@ The two windows share the same origin, so the standard APIs work:
   keeps the `window.opener` reference when available.
 - **Deck transfer**: the audience runs its **own PDF.js instance**, so it renders at
   its own size and pixel density. When it connects, it sends `hello`. The presenter
-  replies with `deck` (`{ name, bytes: ArrayBuffer, deckId }`) followed by `state`.
-  If the presenter's deck is in OPFS (§10), it sends only `deckId` and the audience
-  reads the bytes from OPFS.
+  replies with `deck` (`{ name, bytes: ArrayBuffer, deckKey }`) followed by `state`.
+  (Later optimization: if the deck is in OPFS (§10), send only its key and let the
+  audience read the bytes from OPFS.)
 - **Messages**:
   - presenter → audience: `deck`, `state { page, blank: null|'black'|'white', pointer: {x,y}|null }`
   - audience → presenter: `hello`, `key { code, shiftKey }`, `click`, `bye`
